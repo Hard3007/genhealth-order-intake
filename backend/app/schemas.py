@@ -51,12 +51,22 @@ class Issue(BaseModel):
     message: str
 
 
+OrderField = Literal[
+    "patient_first_name", "patient_last_name", "patient_dob", "provider_name", "provider_npi"
+]
+
+
+class ConfirmedWarning(Issue):
+    confirmed_at: datetime
+
+
 class OrderFields(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
 
     patient_first_name: str | None = Field(default=None, max_length=100)
     patient_last_name: str | None = Field(default=None, max_length=100)
-    patient_dob: date | None = None
+    # Accepts ISO (1980-12-10) or common US formats (12/10/1980); validated server-side.
+    patient_dob: str | None = Field(default=None, max_length=40)
     provider_name: str | None = Field(default=None, max_length=200)
     provider_npi: str | None = Field(default=None, max_length=20)
 
@@ -66,7 +76,12 @@ class OrderCreate(OrderFields):
 
 
 class OrderUpdate(OrderFields):
-    """Partial update: only fields present in the request body are changed."""
+    """Partial update: only fields present in the request body are changed.
+
+    `confirm_warnings` lists fields whose open warnings the reviewer accepts.
+    """
+
+    confirm_warnings: list[OrderField] = Field(default_factory=list)
 
 
 class OrderOut(BaseModel):
@@ -80,6 +95,8 @@ class OrderOut(BaseModel):
     provider_name: str | None
     provider_npi: str | None
     issues: list[Issue]
+    confirmed_warnings: list[ConfirmedWarning]
+    extraction_notes: str | None
     source_filename: str | None
     page_count: int | None
     created_at: datetime

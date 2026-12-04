@@ -8,14 +8,21 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.models import Order, User
-from app.orders_service import apply_fields
+from app.extraction.validators import ORDER_FIELDS
+from app.orders_service import FieldValidationError, apply_fields
 from app.schemas import OrderCreate, OrderOut, OrderUpdate
 from app.security import get_current_user
-from app.validation import ORDER_FIELDS
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/orders", tags=["orders"])
+
+
+def _invalid(exc: FieldValidationError) -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail={"message": "Some fields are invalid", "issues": exc.issues},
+    )
 
 
 def _get_order_or_404(db: Session, order_id: int, user: User) -> Order:
@@ -34,7 +41,10 @@ def create_order(
 ) -> Order:
     order = Order(owner_id=user.id, issues=[])
     values = payload.model_dump()
-    apply_fields(order, {f: values.get(f) for f in ORDER_FIELDS})
+    try:
+        apply_fields(order, {f: values.get(f) for f in ORDER_FIELDS}, source="human")
+    except FieldValidationError as exc:
+        raise _invalid(exc) from None
     db.add(order)
     db.commit()
     logger.info("order created id=%s status=%s", order.id, order.status)
@@ -75,7 +85,11 @@ def update_order(
     user: User = Depends(get_current_user),
 ) -> Order:
     order = _get_order_or_404(db, order_id, user)
-    apply_fields(order, payload.model_dump(exclude_unset=True))
+    values = payload.model_dump(exclude_unset=True, exclude={"confirm_warnings"})
+    try:
+        apply_fields(order, values, source="human", confirm=payload.confirm_warnings)
+    except FieldValidationError as exc:
+        raise _invalid(exc) from None
     db.commit()
     logger.info("order updated id=%s status=%s", order.id, order.status)
     return order

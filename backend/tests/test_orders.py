@@ -86,3 +86,79 @@ def test_list_pagination(client):
 def test_missing_order_is_404(client):
     assert client.get("/orders/999").status_code == 404
     assert client.patch("/orders/999", json={}).status_code == 404
+
+
+# --- validators on create/PATCH ---------------------------------------------------
+
+
+def test_create_normalizes_values(client):
+    body = client.post(
+        "/orders",
+        json={
+            "patient_first_name": "MARIE",
+            "patient_last_name": "CURIE",
+            "patient_dob": "12/05/1950",
+            "provider_name": "Arjun Raj D.P.M",
+            "provider_npi": "123-456-7893",
+        },
+    ).json()
+    assert body["patient_first_name"] == "Marie"
+    assert body["patient_last_name"] == "Curie"
+    assert body["patient_dob"] == "1950-12-05"
+    assert body["provider_name"] == "Arjun Raj"
+    assert body["provider_npi"] == "1234567893"
+    assert body["status"] == "complete"
+
+
+def test_human_malformed_value_is_rejected_not_nulled(client):
+    r = client.post("/orders", json={**FULL_ORDER, "provider_npi": "12345", "patient_dob": "2/30/1990"})
+    assert r.status_code == 422
+    issues = r.json()["detail"]["issues"]
+    assert {(i["field"], i["code"]) for i in issues} == {("provider_npi", "malformed"), ("patient_dob", "invalid_date")}
+    assert client.get("/orders").json() == []
+
+    oid = client.post("/orders", json=FULL_ORDER).json()["id"]
+    r = client.patch(f"/orders/{oid}", json={"patient_last_name": "L0velace"})
+    assert r.status_code == 422
+    assert client.get(f"/orders/{oid}").json()["patient_last_name"] == "Lovelace"  # unchanged
+
+
+def test_warned_values_are_kept_and_can_be_confirmed(client):
+    body = client.post("/orders", json={**FULL_ORDER, "provider_npi": "9182734556", "patient_dob": "12/05/1900"}).json()
+    oid = body["id"]
+    assert body["status"] == "needs_review"
+    assert body["provider_npi"] == "9182734556"
+    assert {(i["field"], i["code"], i["level"]) for i in body["issues"]} == {
+        ("patient_dob", "age_over_120", "warning"),
+        ("provider_npi", "checksum_failed", "warning"),
+    }
+
+    body = client.patch(f"/orders/{oid}", json={"confirm_warnings": ["provider_npi"]}).json()
+    assert [(i["field"], i["code"]) for i in body["issues"]] == [("patient_dob", "age_over_120")]
+    assert [(c["field"], c["code"]) for c in body["confirmed_warnings"]] == [("provider_npi", "checksum_failed")]
+    assert body["status"] == "needs_review"
+
+    body = client.patch(f"/orders/{oid}", json={"confirm_warnings": ["patient_dob"]}).json()
+    assert body["issues"] == []
+    assert body["status"] == "complete"
+    assert body["provider_npi"] == "9182734556"
+
+
+def test_changing_a_confirmed_field_discards_the_confirmation(client):
+    oid = client.post("/orders", json={**FULL_ORDER, "provider_npi": "9182734556"}).json()["id"]
+    client.patch(f"/orders/{oid}", json={"confirm_warnings": ["provider_npi"]})
+    body = client.patch(f"/orders/{oid}", json={"provider_npi": "9182734557"}).json()
+    assert body["confirmed_warnings"] == []
+    assert [(i["field"], i["code"]) for i in body["issues"]] == [("provider_npi", "checksum_failed")]
+
+
+def test_errors_cannot_be_confirmed(client):
+    oid = client.post("/orders", json={**FULL_ORDER, "provider_npi": None}).json()["id"]
+    body = client.patch(f"/orders/{oid}", json={"confirm_warnings": ["provider_npi"]}).json()
+    assert [(i["field"], i["code"]) for i in body["issues"]] == [("provider_npi", "missing")]
+    assert body["status"] == "needs_review"
+
+
+def test_confirm_unknown_field_rejected(client):
+    oid = client.post("/orders", json=FULL_ORDER).json()["id"]
+    assert client.patch(f"/orders/{oid}", json={"confirm_warnings": ["ssn"]}).status_code == 422

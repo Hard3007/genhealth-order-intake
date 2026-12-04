@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -38,6 +38,10 @@ class Order(Base):
 
     # List of {"field", "level", "code", "message"} dicts.
     issues: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    # Warnings a reviewer accepted: issue dicts plus "confirmed_at".
+    confirmed_warnings: Mapped[list[dict]] = mapped_column(JSON, nullable=False, default=list)
+    # Free-text notes from the extractor (e.g. why a field was left null).
+    extraction_notes: Mapped[str | None] = mapped_column(Text)
 
     source_filename: Mapped[str | None] = mapped_column(String(255))
     page_count: Mapped[int | None] = mapped_column(Integer)
