@@ -1,0 +1,10 @@
+{
+  "patient_first_name": "Samuel",
+  "patient_last_name": "Whitlock",
+  "patient_dob": "1971-11-30",
+  "provider_name": "Mei-Ling Hargrove",
+  "provider_npi": "1415926538",
+  "expected_status": "complete",
+  "expected_warnings": [],
+  "expected_errors": []
+}

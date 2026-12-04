@@ -1,0 +1,12 @@
+{
+  "patient_first_name": "Rafael",
+  "patient_last_name": "Dominguez",
+  "patient_dob": null,
+  "provider_name": "Ingrid Solberg",
+  "provider_npi": "1987654328",
+  "expected_status": "needs_review",
+  "expected_warnings": [],
+  "expected_errors": [
+    "patient_dob: missing"
+  ]
+}

@@ -9,13 +9,14 @@ The model's values are untrusted. Each one is:
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
 import pydantic
 
-from app.extraction.client import ExtractionError
-from app.extraction.pdf import PdfInfo
+from app.extraction.client import ExtractionClient, ExtractionError
+from app.extraction.pdf import PdfInfo, preflight
 from app.extraction.schema import RawExtraction
 from app.extraction.validators import ORDER_FIELDS, ImpossibleDate, make_issue, parse_us_date
 
@@ -116,3 +117,25 @@ def build_values(
                 value = None
         values[field] = value
     return values, issues
+
+
+@dataclass(frozen=True)
+class ExtractionOutcome:
+    pdf: PdfInfo
+    raw: RawExtraction
+    values: dict[str, str | None]
+    issues: list[dict]
+
+
+def extract_document(
+    data: bytes, client: ExtractionClient, *, max_pages: int, today: date | None = None
+) -> ExtractionOutcome:
+    """Preflight the PDF, call the model, and check its values against the text layer.
+
+    Raises PdfRejected or ExtractionError. The caller validates `values` (with `issues`
+    as extra issues) through orders_service.apply_fields.
+    """
+    pdf = preflight(data, max_pages=max_pages)
+    raw = parse_raw(client.extract(data))
+    values, issues = build_values(raw, pdf, today=today)
+    return ExtractionOutcome(pdf=pdf, raw=raw, values=values, issues=issues)

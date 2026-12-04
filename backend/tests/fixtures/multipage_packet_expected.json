@@ -1,0 +1,10 @@
+{
+  "patient_first_name": "Amara",
+  "patient_last_name": "Okonkwo",
+  "patient_dob": "1949-07-22",
+  "provider_name": "Lucia Bergstrom",
+  "provider_npi": "1672049537",
+  "expected_status": "complete",
+  "expected_warnings": [],
+  "expected_errors": []
+}

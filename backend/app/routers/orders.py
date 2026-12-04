@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from app.config import Settings
 from app.db import get_db
 from app.extraction.client import AnthropicExtractionClient, ExtractionClient, ExtractionError
-from app.extraction.pdf import PdfRejected, looks_like_pdf, preflight
-from app.extraction.service import build_values, parse_raw
+from app.extraction.pdf import PdfRejected, looks_like_pdf
+from app.extraction.service import extract_document
 from app.extraction.validators import ORDER_FIELDS
 from app.models import Order, User
 from app.orders_service import FieldValidationError, apply_fields
@@ -115,28 +115,25 @@ def upload_order(
     if not looks_like_pdf(data):
         raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="File is not a PDF")
     try:
-        pdf_info = preflight(data, max_pages=settings.max_pages)
+        outcome = extract_document(data, client, max_pages=settings.max_pages)
     except PdfRejected as exc:
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=exc.reason) from None
-
-    try:
-        raw = parse_raw(client.extract(data))
     except ExtractionError as exc:
-        logger.warning("extraction failed reason=%s pages=%s", exc.reason, pdf_info.page_count)
+        logger.warning("extraction failed reason=%s", exc.reason)
         raise HTTPException(status_code=exc.status_code, detail=f"Extraction failed: {exc.reason}") from None
     except Exception as exc:  # never let an unexpected client error leak details
         logger.error("extraction failed unexpectedly error_type=%s", type(exc).__name__)
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail="Extraction failed") from None
 
-    values, extraction_issues = build_values(raw, pdf_info)
+    pdf_info = outcome.pdf
     order = Order(
         owner_id=user.id,
         issues=[],
         source_filename=_safe_filename(file.filename),
         page_count=pdf_info.page_count,
-        extraction_notes=raw.notes,
+        extraction_notes=outcome.raw.notes,
     )
-    apply_fields(order, values, source="extraction", extra_issues=extraction_issues)
+    apply_fields(order, outcome.values, source="extraction", extra_issues=outcome.issues)
     db.add(order)
     db.commit()
     logger.info(
