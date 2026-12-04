@@ -1,0 +1,54 @@
+"""Application settings, read from environment variables.
+
+The repo-root .env file is loaded into the environment at import time (values already
+set in the real environment win). Code never reads or logs the file's contents itself.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = BACKEND_DIR.parent
+
+load_dotenv(REPO_ROOT / ".env", override=False)
+
+DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    return int(raw) if raw not in (None, "") else default
+
+
+def _env_list(name: str, default: str) -> list[str]:
+    raw = os.getenv(name) or default
+    return [item.strip() for item in raw.split(",") if item.strip()]
+
+
+@dataclass(frozen=True)
+class Settings:
+    database_url: str = field(
+        default_factory=lambda: os.getenv(
+            "DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'orders.db'}"
+        )
+    )
+    jwt_secret: str = field(default_factory=lambda: os.getenv("JWT_SECRET") or DEV_JWT_SECRET)
+    jwt_expire_minutes: int = field(default_factory=lambda: _env_int("JWT_EXPIRE_MINUTES", 60))
+    bcrypt_rounds: int = field(default_factory=lambda: _env_int("BCRYPT_ROUNDS", 12))
+    cors_origins: list[str] = field(
+        default_factory=lambda: _env_list("CORS_ORIGINS", "http://localhost:5173")
+    )
+    max_upload_mb: int = field(default_factory=lambda: _env_int("MAX_UPLOAD_MB", 20))
+    max_pages: int = field(default_factory=lambda: _env_int("MAX_PAGES", 50))
+    anthropic_model: str = field(
+        default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+    )
+    anthropic_timeout_seconds: int = field(
+        default_factory=lambda: _env_int("ANTHROPIC_TIMEOUT_SECONDS", 120)
+    )
+    log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
