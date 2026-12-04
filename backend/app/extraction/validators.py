@@ -106,7 +106,7 @@ _MONTH_FIRST = re.compile(r"^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{
 _DAY_FIRST = re.compile(r"^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?,?\s+(\d{4})$")
 
 
-class _Impossible(Exception):
+class ImpossibleDate(Exception):
     """Matched a date format but the calendar date does not exist (e.g. 2/30)."""
 
 
@@ -114,7 +114,7 @@ def _make_date(year: int, month: int, day: int) -> date:
     try:
         return date(year, month, day)
     except ValueError:
-        raise _Impossible from None
+        raise ImpossibleDate from None
 
 
 def _resolve_two_digit_year(yy: int, month: int, day: int, today: date) -> date:
@@ -126,13 +126,13 @@ def _resolve_two_digit_year(yy: int, month: int, day: int, today: date) -> date:
             continue
         if candidate <= today:
             return candidate
-    raise _Impossible
+    raise ImpossibleDate
 
 
 def parse_us_date(text: str, today: date) -> date | None:
     """Parse common US date formats. Returns None if no format matches.
 
-    Raises _Impossible when the text matches a format but is not a real date.
+    Raises ImpossibleDate when the text matches a format but is not a real date.
     Numeric dates are read month-first (US convention).
     """
     s = " ".join(text.strip().split())
@@ -171,7 +171,7 @@ def validate_dob(value: Any, today: date | None = None, field: str = "patient_do
     else:
         try:
             dob = parse_us_date(str(value), today)
-        except _Impossible:
+        except ImpossibleDate:
             return _error(field, "invalid_date", "Date of birth is not a real calendar date")
         if dob is None:
             return _error(field, "malformed", "Date of birth is not in a recognized date format")

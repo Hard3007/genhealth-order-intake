@@ -16,6 +16,7 @@ def settings(tmp_path) -> Settings:
         jwt_secret="test-secret-at-least-32-bytes-long-xx",
         bcrypt_rounds=4,
         cors_origins=["http://localhost:5173"],
+        anthropic_api_key="",  # tests never use a real key (the repo .env may set one)
     )
 
 

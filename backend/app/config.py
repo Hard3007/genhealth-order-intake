@@ -37,7 +37,9 @@ class Settings:
             "DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'orders.db'}"
         )
     )
-    jwt_secret: str = field(default_factory=lambda: os.getenv("JWT_SECRET") or DEV_JWT_SECRET)
+    jwt_secret: str = field(
+        default_factory=lambda: os.getenv("JWT_SECRET") or DEV_JWT_SECRET, repr=False
+    )
     jwt_expire_minutes: int = field(default_factory=lambda: _env_int("JWT_EXPIRE_MINUTES", 60))
     bcrypt_rounds: int = field(default_factory=lambda: _env_int("BCRYPT_ROUNDS", 12))
     cors_origins: list[str] = field(
@@ -45,6 +47,10 @@ class Settings:
     )
     max_upload_mb: int = field(default_factory=lambda: _env_int("MAX_UPLOAD_MB", 20))
     max_pages: int = field(default_factory=lambda: _env_int("MAX_PAGES", 50))
+    # repr=False keeps the key out of logs and tracebacks that print Settings.
+    anthropic_api_key: str = field(
+        default_factory=lambda: os.getenv("ANTHROPIC_API_KEY", ""), repr=False
+    )
     anthropic_model: str = field(
         default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
     )
