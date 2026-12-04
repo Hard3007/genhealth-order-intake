@@ -40,3 +40,25 @@ def test_empty_env_vars_fall_back_to_defaults(monkeypatch):
     assert s.database_url.startswith("sqlite:///")
     assert s.anthropic_model == "claude-sonnet-5-5"
     assert s.max_pages == 50
+
+
+def test_default_database_location_does_not_depend_on_cwd(monkeypatch, tmp_path):
+    from app.config import BACKEND_DIR, Settings
+
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    urls = set()
+    for cwd in (tmp_path, BACKEND_DIR, BACKEND_DIR.parent):
+        monkeypatch.chdir(cwd)
+        urls.add(Settings().database_url)
+    assert urls == {f"sqlite:///{BACKEND_DIR / 'orders.db'}"}
+
+
+def test_relative_sqlite_url_is_anchored_to_repo_root(monkeypatch, tmp_path):
+    from app.config import REPO_ROOT, Settings, resolve_database_url
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///backend/custom.db")
+    assert Settings().database_url == f"sqlite:///{REPO_ROOT / 'backend' / 'custom.db'}"
+    assert resolve_database_url("sqlite:////data/orders.db") == "sqlite:////data/orders.db"  # absolute kept
+    assert resolve_database_url("sqlite:///:memory:") == "sqlite:///:memory:"
+    assert resolve_database_url("postgresql://u@h/db") == "postgresql://u@h/db"

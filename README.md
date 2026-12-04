@@ -11,29 +11,23 @@ user can see only their own orders.
 - **Frontend:** React + TypeScript + Vite + Tailwind v4. It covers login, the order
   list, drag-and-drop upload, and review and editing of an order.
 
-## Quickest start (Docker)
+## Prerequisites (macOS)
 
 ```bash
-git clone <repo-url> genhealth-order-intake
-cd genhealth-order-intake
-cp .env.example .env
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"   # paste as JWT_SECRET in .env, and set ANTHROPIC_API_KEY
-docker compose up --build
+brew install python@3.12 node
 ```
 
-- Frontend: <http://localhost:5173>
-- API: <http://localhost:8000> (interactive docs at <http://localhost:8000/docs>)
+On other systems you need Python 3.12 and Node 20.19+ (or 22.12+).
 
-The SQLite database lives in the `backend-data` volume. `docker compose down -v` wipes it.
+## Manual setup (recommended)
 
-## Manual setup
-
-You need Python 3.12 and Node 20.19+ (or 22.12+). Run all commands from the repo root
-unless noted. The backend reads `.env` from the repo root.
+Run commands from the repo root unless noted. The backend reads `.env` from the repo root.
 
 ### Backend: macOS / Linux
 
 ```bash
+git clone https://github.com/Hard3007/genhealth-order-intake.git
+cd genhealth-order-intake
 cp .env.example .env              # then set ANTHROPIC_API_KEY and JWT_SECRET
 cd backend
 python3.12 -m venv .venv
@@ -42,9 +36,13 @@ pip install -r requirements.txt
 uvicorn app.main:create_app --factory --reload --port 8000
 ```
 
+To generate a `JWT_SECRET`, run `python3 -c "import secrets; print(secrets.token_urlsafe(48))"`.
+
 ### Backend: Windows PowerShell
 
 ```powershell
+git clone https://github.com/Hard3007/genhealth-order-intake.git
+cd genhealth-order-intake
 Copy-Item .env.example .env       # then set ANTHROPIC_API_KEY and JWT_SECRET
 cd backend
 py -3.12 -m venv .venv
@@ -55,11 +53,17 @@ uvicorn app.main:create_app --factory --reload --port 8000
 
 `create_app` is an app factory, so the `--factory` flag is required.
 
+The API runs at <http://localhost:8000>, with interactive docs at <http://localhost:8000/docs>.
+The SQLite database is always `backend/orders.db`, whichever directory you start
+uvicorn from. A relative SQLite path in `DATABASE_URL` is resolved against the repo root.
+
 > **After pulling schema changes, delete the old database.** There are no migrations
 > yet, and tables are created on startup. Run `rm backend/orders.db` (macOS/Linux) or
 > `Remove-Item backend\orders.db` (PowerShell), then restart.
 
 ### Frontend
+
+In a second terminal:
 
 ```bash
 cd frontend
@@ -70,6 +74,22 @@ npm run dev          # http://localhost:5173
 The browser calls the API at `VITE_API_URL`, which defaults to `http://localhost:8000`.
 To change it, set the variable in your shell or in `frontend/.env`. `npm run build`
 produces a static build in `frontend/dist`.
+
+## Docker (optional)
+
+> The compose file has not been tested on a clean machine. Manual setup above is the
+> tested path.
+
+```bash
+cp .env.example .env              # set ANTHROPIC_API_KEY and JWT_SECRET
+docker compose up --build
+```
+
+- Frontend: <http://localhost:5173>
+- API: <http://localhost:8000>
+
+Compose reads `.env` from the repo root. The SQLite database lives in the `backend-data`
+volume, and `docker compose down -v` wipes it. Compose v2.24+ is required.
 
 ## Configuration
 
@@ -160,7 +180,7 @@ Endpoints:
 
 ```bash
 cd backend
-.venv/bin/pytest            # 167 tests, offline; extraction uses a fake client, no API key needed
+.venv/bin/pytest            # 169 tests, offline; extraction uses a fake client, no API key needed
 ```
 
 The tests cover:
@@ -172,7 +192,8 @@ The tests cover:
   output, and timeouts;
 - the text-layer check, error handling, and the sample mapped to its answer key.
 
-**Extraction eval (real API, kept out of pytest):**
+**Extraction eval (real API, kept out of pytest).** It needs `ANTHROPIC_API_KEY`, in
+the environment or the repo-root `.env`, and makes one API call per labeled PDF:
 
 ```bash
 cd backend
@@ -199,9 +220,7 @@ with `claude-sonnet-5-5` is **5/5 documents fully correct (25/25 fields)**:
   one path handles scans, digital PDFs and multi-page packets. PyMuPDF only runs a
   preflight: it rejects encrypted or corrupt files and enforces the page limit. The
   model returns a fixed structured output: for each field a value, verbatim evidence
-  and a page number, plus free-text notes. Structured output is used instead of a
-  forced tool call because Sonnet 5.5 rejects forced `tool_choice`, and
-  `output_format` guarantees schema-valid JSON.
+  and a page number, plus free-text notes. Structured output guarantees schema-valid JSON.
 - **The model reads; code decides.** The prompt asks for values exactly as written,
   including values that look wrong. Deterministic code then normalizes and validates
   them:
@@ -247,6 +266,10 @@ with `claude-sonnet-5-5` is **5/5 documents fully correct (25/25 fields)**:
   - FastAPI's built-in OpenTelemetry is off, because its logs would include
     validation messages.
   - Secrets are hidden from the printed form of the settings object.
+
+## Agent sessions
+
+Transcripts of the AI agent sessions used to build this project are in `agent_sessions/`.
 
 ## What I'd do next
 

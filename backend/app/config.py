@@ -25,6 +25,17 @@ def _env_str(name: str, default: str) -> str:
     return os.getenv(name) or default
 
 
+def resolve_database_url(url: str) -> str:
+    """Anchor a relative SQLite path to the repo root, so the database location never
+    depends on the directory uvicorn was started from."""
+    prefix = "sqlite:///"
+    if url.startswith(prefix):
+        path = url[len(prefix):]
+        if path and path != ":memory:" and not path.startswith(("/", "file:")) and not Path(path).is_absolute():
+            return prefix + str((REPO_ROOT / path).resolve())
+    return url
+
+
 def _env_int(name: str, default: int) -> int:
     raw = os.getenv(name)
     return int(raw) if raw not in (None, "") else default
@@ -38,7 +49,9 @@ def _env_list(name: str, default: str) -> list[str]:
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(
-        default_factory=lambda: _env_str("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'orders.db'}")
+        default_factory=lambda: resolve_database_url(
+            _env_str("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'orders.db'}")
+        )
     )
     jwt_secret: str = field(
         default_factory=lambda: _env_str("JWT_SECRET", DEV_JWT_SECRET), repr=False
