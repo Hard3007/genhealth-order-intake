@@ -110,6 +110,24 @@ default; an empty value means "use the default".
 | `LOG_LEVEL` | `INFO` | Log level. |
 | `VITE_API_URL` | `http://localhost:8000` | API URL used by the frontend, applied at build time. |
 
+## Using a different model or provider
+
+- **Any Claude model:** set `ANTHROPIC_MODEL` in `.env` (e.g. `ANTHROPIC_MODEL=claude-opus-5-5`)
+  and restart. Run `scripts/eval_extraction.py --model <id>` to compare models on the
+  labeled PDFs first.
+- **Another provider:** the extraction pipeline depends only on the `ExtractionClient`
+  interface in `backend/app/extraction/client.py`, which has one method:
+  `extract(pdf_bytes) -> dict`. The returned dict must match `RawExtraction` in
+  `backend/app/extraction/schema.py`. `AnthropicExtractionClient` is the only
+  implementation today. Adding OpenAI or Gemini means writing one new class that
+  returns the same structured result. You would then choose between the classes with
+  a new env var (for example `EXTRACTION_PROVIDER`) in `get_extraction_client` in
+  `backend/app/routers/orders.py`. Validation, the text-layer check, storage and the
+  eval all stay the same.
+- **No API key:** everything except upload works: auth, manual order CRUD, review and
+  confirmation. `POST /orders/upload` returns 503 with a message saying
+  `ANTHROPIC_API_KEY` is not configured.
+
 ## API walkthrough (curl)
 
 Run these from the repo root with the backend on port 8000. You can also try every
