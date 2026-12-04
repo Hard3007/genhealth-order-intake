@@ -11,6 +11,197 @@ user can see only their own orders.
 - **Frontend:** React + TypeScript + Vite + Tailwind v4. It covers login, the order
   list, drag-and-drop upload, and review and editing of an order.
 
+## Beginner quick start
+
+New to Python or Node projects? Follow the steps for your system from top to bottom.
+You'll run two programs, a backend (the API) and a frontend (the web page), each in
+its own terminal window. The macOS steps were run end to end on a Mac. **The Windows
+steps have not been tested.**
+
+### macOS
+
+**1. Install the tools** (once). Pick one option.
+
+- **Installers:** [Python 3.12](https://www.python.org/downloads/macos/) (choose a
+  3.12.x release), [Node.js LTS](https://nodejs.org/), and [Git](https://git-scm.com/download/mac).
+  If Git isn't installed, macOS offers to install it the first time you run `git`.
+- **Homebrew:** if you have [Homebrew](https://brew.sh/), run:
+
+  ```bash
+  brew install python@3.12 node git
+  ```
+
+Open the **Terminal** app and check the installs. Each command should print a version
+number:
+
+```bash
+python3.12 --version
+node --version
+git --version
+```
+
+> Use `python3.12`, not `python3`. On many Macs `python3` is an older built-in version.
+
+**2. Download the code.**
+
+```bash
+cd ~
+git clone https://github.com/Hard3007/genhealth-order-intake.git
+cd genhealth-order-intake
+```
+
+Or click **Code > Download ZIP** on the GitHub page, unzip it, and `cd` into the
+unzipped folder, for example `cd ~/Downloads/genhealth-order-intake-main`.
+
+**3. Create your settings file.**
+
+```bash
+cp .env.example .env
+python3 -c "import secrets; print(secrets.token_urlsafe(48))"
+open -e .env
+```
+
+The second command prints a long random string. In the editor that opens, set these
+two lines, then save and close:
+
+```
+ANTHROPIC_API_KEY=<your Anthropic API key>
+JWT_SECRET=<the random string you just printed>
+```
+
+**4. Terminal 1: start the backend.** In the same Terminal window:
+
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:create_app --factory --reload --port 8000
+```
+
+Wait for `Application startup complete`. **Leave this window open:** closing it stops
+the backend. The first four commands are one-time setup. Next time, run only
+`cd backend`, `source .venv/bin/activate`, and the `uvicorn ...` line. If you edit
+`.env` later, press `Ctrl+C` and start uvicorn again; `.env` is only read at startup.
+
+**5. Terminal 2: start the frontend.** Open a **new** Terminal window (`Cmd+N`):
+
+```bash
+cd ~/genhealth-order-intake/frontend
+npm install
+npm run dev
+```
+
+Wait for `Local: http://localhost:5173/`. **Both windows stay open while you use the
+app.**
+
+**6. Check that it works.**
+
+1. Open <http://localhost:5173> in your browser.
+2. Click **Register**, then enter any email and a password of at least 8 characters.
+3. Drag `samples/sample_order_fax.pdf` from the project folder onto the upload box.
+4. After about 5 seconds the order opens: **Marie Curie** with an amber **Needs review**
+   badge. The two warnings, NPI checksum and age over 120, are expected; see
+   [Design decisions](#design-decisions).
+
+The API's interactive docs are at <http://localhost:8000/docs>.
+
+### Windows
+
+**1. Install the tools** (once).
+
+- [Python 3.12](https://www.python.org/downloads/windows/): choose a 3.12.x
+  installer. On the first screen of the installer, **tick "Add python.exe to PATH"**.
+- [Node.js LTS](https://nodejs.org/): accept the defaults.
+- [Git for Windows](https://git-scm.com/download/win): accept the defaults.
+
+Open **PowerShell** (Start menu, type "PowerShell") and check. Each command should
+print a version number:
+
+```powershell
+py -3.12 --version
+node --version
+git --version
+```
+
+**2. Download the code.**
+
+```powershell
+cd ~
+git clone https://github.com/Hard3007/genhealth-order-intake.git
+cd genhealth-order-intake
+```
+
+Or click **Code > Download ZIP** on the GitHub page, extract it, and `cd` into the
+extracted folder, for example `cd ~\Downloads\genhealth-order-intake-main`.
+
+**3. Create your settings file.**
+
+```powershell
+Copy-Item .env.example .env
+py -c "import secrets; print(secrets.token_urlsafe(48))"
+notepad .env
+```
+
+In Notepad, set these two lines, then save and close:
+
+```
+ANTHROPIC_API_KEY=<your Anthropic API key>
+JWT_SECRET=<the random string you just printed>
+```
+
+**4. Terminal 1: start the backend.** In the same PowerShell window:
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:create_app --factory --reload --port 8000
+```
+
+If activation fails with **"running scripts is disabled on this system"**, run this
+line, then run the `Activate.ps1` line again. It applies only to this window:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+Wait for `Application startup complete`. **Leave this window open.** Next time, run only
+`cd backend`, the `Activate.ps1` line, and the `uvicorn ...` line. After editing `.env`,
+press `Ctrl+C` and start uvicorn again.
+
+**5. Terminal 2: start the frontend.** Open a **second** PowerShell window:
+
+```powershell
+cd ~\genhealth-order-intake\frontend
+npm install
+npm run dev
+```
+
+**Both windows stay open while you use the app.**
+
+**6. Check that it works.** These are the same steps as on macOS: open
+<http://localhost:5173>, register, upload `samples\sample_order_fax.pdf`, and expect
+**Marie Curie** with **Needs review**. The API docs are at <http://localhost:8000/docs>.
+
+### Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `python3.12: command not found` (macOS) or `py` is not recognized (Windows) | Python 3.12 isn't installed or isn't on PATH. Reinstall it. On Windows, tick "Add python.exe to PATH" in the installer, then open a new PowerShell window. |
+| `npm: command not found` / `npm` is not recognized | Install Node.js LTS from <https://nodejs.org/>, then open a new terminal window. |
+| "running scripts is disabled on this system" (Windows) | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then `.\.venv\Scripts\Activate.ps1` again. |
+| `address already in use` (backend, port 8000) | Another program is using port 8000, often a backend you started earlier. Close that terminal, or find it with `lsof -i :8000` (macOS) or `netstat -ano \| findstr :8000` (Windows) and stop it. |
+| `Found another Vite dev process` or port 5173 in use (frontend) | A frontend is already running. Use it, or close its terminal first. The backend only accepts browser requests from port 5173 by default (`CORS_ORIGINS`). |
+| Upload says **"PDF extraction is unavailable: ANTHROPIC_API_KEY is not configured"** (HTTP 503) | Put your key in `.env` at the repo root (not in `backend/`), then restart the backend with `Ctrl+C` and the `uvicorn ...` line. Everything except upload works without a key. |
+| Logged out, or login fails, after changing `JWT_SECRET` | Expected: old sessions become invalid. Restart the backend, then log in again. Your account still exists. |
+| The page shows "Cannot reach the API" | The backend isn't running. Check Terminal 1. |
+
+The [curl walkthrough](#api-walkthrough-curl) below uses macOS/Linux shell syntax. On
+Windows, use the interactive docs at <http://localhost:8000/docs> instead: click
+**Authorize**, log in, then try each endpoint.
+
 ## Prerequisites (macOS)
 
 ```bash
@@ -130,8 +321,9 @@ default; an empty value means "use the default".
 
 ## API walkthrough (curl)
 
-Run these from the repo root with the backend on port 8000. You can also try every
-endpoint at `/docs`.
+These use macOS/Linux shell syntax. On Windows, use the interactive docs at
+<http://localhost:8000/docs> instead. Run them from the repo root with the backend on
+port 8000.
 
 ```bash
 API=http://localhost:8000
