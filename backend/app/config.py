@@ -20,6 +20,11 @@ load_dotenv(REPO_ROOT / ".env", override=False)
 DEV_JWT_SECRET = "dev-only-insecure-secret-change-me"
 
 
+def _env_str(name: str, default: str) -> str:
+    """An unset or empty variable means the default (compose and .env files pass empty values)."""
+    return os.getenv(name) or default
+
+
 def _env_int(name: str, default: int) -> int:
     raw = os.getenv(name)
     return int(raw) if raw not in (None, "") else default
@@ -33,12 +38,10 @@ def _env_list(name: str, default: str) -> list[str]:
 @dataclass(frozen=True)
 class Settings:
     database_url: str = field(
-        default_factory=lambda: os.getenv(
-            "DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'orders.db'}"
-        )
+        default_factory=lambda: _env_str("DATABASE_URL", f"sqlite:///{BACKEND_DIR / 'orders.db'}")
     )
     jwt_secret: str = field(
-        default_factory=lambda: os.getenv("JWT_SECRET") or DEV_JWT_SECRET, repr=False
+        default_factory=lambda: _env_str("JWT_SECRET", DEV_JWT_SECRET), repr=False
     )
     jwt_expire_minutes: int = field(default_factory=lambda: _env_int("JWT_EXPIRE_MINUTES", 60))
     bcrypt_rounds: int = field(default_factory=lambda: _env_int("BCRYPT_ROUNDS", 12))
@@ -49,12 +52,12 @@ class Settings:
     max_pages: int = field(default_factory=lambda: _env_int("MAX_PAGES", 50))
     # repr=False keeps the key out of logs and tracebacks that print Settings.
     anthropic_api_key: str = field(
-        default_factory=lambda: os.getenv("ANTHROPIC_API_KEY", ""), repr=False
+        default_factory=lambda: _env_str("ANTHROPIC_API_KEY", ""), repr=False
     )
     anthropic_model: str = field(
-        default_factory=lambda: os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+        default_factory=lambda: _env_str("ANTHROPIC_MODEL", "claude-sonnet-5-5")
     )
     anthropic_timeout_seconds: int = field(
         default_factory=lambda: _env_int("ANTHROPIC_TIMEOUT_SECONDS", 120)
     )
-    log_level: str = field(default_factory=lambda: os.getenv("LOG_LEVEL", "INFO"))
+    log_level: str = field(default_factory=lambda: _env_str("LOG_LEVEL", "INFO"))

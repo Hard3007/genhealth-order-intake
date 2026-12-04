@@ -1,0 +1,35 @@
+# docker compose up --build
+#   API:      http://localhost:8000  (docs at /docs)
+#   Frontend: http://localhost:5173
+# Configuration comes from .env at the repo root (cp .env.example .env).
+
+services:
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Keep the database on a named volume regardless of .env.
+      DATABASE_URL: sqlite:////data/orders.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - backend-data:/data
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+    ports:
+      # Host port 5173 matches the backend's default CORS_ORIGINS.
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  backend-data:

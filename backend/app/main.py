@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import DEV_JWT_SECRET, Settings
 from app.db import Base, make_engine, make_sessionmaker
+from app.errors import install_error_handlers
 from app.routers import auth, orders
 
 logger = logging.getLogger(__name__)
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    install_error_handlers(app)
     app.include_router(auth.router)
     app.include_router(orders.router)
     return app
