@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 from app.config import Settings
 from app.main import create_app
 
+PASSWORD = "correct-horse-battery"
+
 
 @pytest.fixture()
 def settings(tmp_path) -> Settings:
@@ -24,7 +26,31 @@ def app(settings):
     application.state.engine.dispose()
 
 
+def register_and_login(client: TestClient, email: str, password: str = PASSWORD) -> dict[str, str]:
+    r = client.post("/auth/register", json={"email": email, "password": password})
+    assert r.status_code == 201, r.text
+    r = client.post("/auth/login", data={"username": email, "password": password})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+@pytest.fixture()
+def anon_client(app) -> TestClient:
+    with TestClient(app) as c:
+        yield c
+
+
 @pytest.fixture()
 def client(app) -> TestClient:
+    """Client authenticated as user A (alice@example.com)."""
     with TestClient(app) as c:
+        c.headers.update(register_and_login(c, "alice@example.com"))
+        yield c
+
+
+@pytest.fixture()
+def other_client(app, client) -> TestClient:
+    """Client authenticated as user B (bob@example.com), same app and database."""
+    with TestClient(app) as c:
+        c.headers.update(register_and_login(c, "bob@example.com"))
         yield c

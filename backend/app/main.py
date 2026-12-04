@@ -5,9 +5,11 @@ import logging
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import Settings
+from app.config import DEV_JWT_SECRET, Settings
 from app.db import Base, make_engine, make_sessionmaker
-from app.routers import orders
+from app.routers import auth, orders
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -26,6 +28,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         telemetry={"tracing": False, "metrics": False, "logs": False, "operation_spans": False},
     )
     app.state.settings = settings
+    if settings.jwt_secret == DEV_JWT_SECRET:
+        logger.warning("JWT_SECRET is not set; using an insecure development secret")
 
     engine = make_engine(settings.database_url)
     Base.metadata.create_all(engine)
@@ -44,6 +48,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(auth.router)
     app.include_router(orders.router)
     return app
 
